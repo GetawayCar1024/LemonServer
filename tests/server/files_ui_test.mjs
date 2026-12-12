@@ -54,7 +54,7 @@ await withBrowser(async ({ api, js, wait, open, delay }) => {
 
   for (const theme of ['light', 'dark']) {
     await js(`document.documentElement.dataset.theme=${JSON.stringify(theme)}`);
-    const color = await js(`getComputedStyle(document.querySelector('.topbar button')).color`);
+    const color = await js(`getComputedStyle(document.querySelector('.topbar button.active')).color`);
     const [r, g, b] = color.match(/\d+/g).map(Number);
     assert.ok(g > r && g > b, `${theme} interactive accent must be green: ${color}`);
     const focus = await js(`getComputedStyle(document.querySelector('.topbar button')).getPropertyValue('--focus-ring')`);

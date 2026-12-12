@@ -27,12 +27,15 @@
   --topbar-bg: rgba(255, 255, 255, .82);
   --text-2: #3a3a3c;
   --backdrop: rgba(0, 0, 0, .28);
-  /* iOS-style surfaces: tinted text on gray buttons, grouped rows with inset separators */
+  /* forms and tables sit directly on the white panel: outlined groups, white controls */
   --accent-text: #248a3d;
-  --group-bg: #f4f4f7;
-  --group-sep: rgba(60, 60, 67, .12);
-  --group-input-bg: #ffffff;
-  --input-border: rgba(60, 60, 67, .18);
+  --group-border: rgba(60, 60, 67, .14);
+  --group-sep: rgba(60, 60, 67, .1);
+  --input-border: rgba(60, 60, 67, .2);
+  --button-bg: #ffffff;
+  --button-border: rgba(60, 60, 67, .18);
+  --button-hover: #f4f4f6;
+  --button-shadow: 0 1px 1px rgba(0, 0, 0, .04);
   --switch-off: rgba(120, 120, 128, .26);
   --segment-track: rgba(118, 118, 128, .12);
   --menu-bg: rgba(252, 252, 253, .9);
@@ -54,24 +57,25 @@ pre { white-space: pre-wrap; word-break: break-all; margin: 0; }
 h2 { font-size: 20px; font-weight: 600; margin: 0 0 14px; letter-spacing: -.2px; }
 h3 { font-size: 16px; font-weight: 600; }
 
-/* ---------- controls (iOS "gray" buttons: tinted text on a light fill) ---------- */
+/* ---------- controls: neutral outlined buttons, green only for the main action and links ---------- */
 button, .btn {
-  font: inherit; font-weight: 500; cursor: pointer; border: none; background: var(--fill); color: var(--accent-text);
-  padding: 6px 13px; border-radius: 8px; line-height: 1.4; display: inline-flex; align-items: center; gap: 5px;
-  white-space: nowrap; transition: background .15s, opacity .15s, transform .08s;
+  font: inherit; font-weight: 500; cursor: pointer; border: 1px solid var(--button-border); background: var(--button-bg); color: var(--text);
+  box-shadow: var(--button-shadow); padding: 5px 12px; border-radius: 8px; line-height: 1.4; display: inline-flex; align-items: center; gap: 5px;
+  white-space: nowrap; transition: background .15s, border-color .15s, opacity .15s;
 }
-button:hover:not(:disabled) { background: var(--fill-strong); }
-button:active:not(:disabled) { transform: scale(.97); }
-button:disabled { opacity: .38; cursor: default; }
+button:hover:not(:disabled) { background: var(--button-hover); }
+button:active:not(:disabled) { background: var(--fill); }
+button:disabled { opacity: .4; cursor: default; }
 button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 ::selection { background: var(--sel); }
-button.primary { background: var(--accent); color: #fff; font-weight: 600; }
+button.primary { background: var(--accent); border-color: transparent; color: #fff; font-weight: 600; box-shadow: none; }
 button.primary:hover:not(:disabled) { background: var(--accent-strong); }
 button.danger { color: var(--danger); }
-button.danger:hover:not(:disabled) { background: rgba(255, 59, 48, .12); }
-button.small { padding: 4px 10px; font-size: 12.5px; border-radius: 7px; }
-button.plain { background: transparent; color: var(--accent-text); padding-left: 6px; padding-right: 6px; }
+button.danger:hover:not(:disabled) { background: rgba(255, 59, 48, .08); }
+button.small { padding: 3px 9px; font-size: 12.5px; border-radius: 7px; }
+button.plain { background: transparent; border-color: transparent; box-shadow: none; color: var(--accent-text); padding-left: 6px; padding-right: 6px; }
 button.plain:hover:not(:disabled) { background: var(--sel); }
+button.x { border: 0; box-shadow: none; }
 input, select, textarea {
   font: inherit; border: 1px solid var(--input-border); border-radius: 8px; padding: 6px 10px; background: var(--input-bg); color: var(--text);
   transition: border-color .15s, box-shadow .15s;
@@ -120,9 +124,9 @@ label.inline > input[type=checkbox]:focus-visible { outline: 2px solid var(--acc
 .topbar .title .editable { color: var(--text); cursor: pointer; border-radius: 6px; padding: 2px 6px; }
 .topbar .title .editable:hover { background: var(--fill); }
 .topbar .spacer { flex: 1; }
-.topbar button { background: transparent; color: var(--accent-text); }
-.topbar button:hover:not(:disabled) { background: var(--sel); }
-.topbar button.active { background: var(--sel); font-weight: 600; }
+.topbar button { background: transparent; border-color: transparent; box-shadow: none; color: var(--text-2); }
+.topbar button:hover:not(:disabled) { background: var(--fill-soft); }
+.topbar button.active { background: var(--sel); color: var(--accent-text); font-weight: 600; }
 .judging-badge { background: var(--accent); color: #fff; padding: 3px 11px; border-radius: 12px; cursor: pointer; font-size: 12.5px; font-weight: 600; }
 
 .main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -151,10 +155,9 @@ table.grid th, table.grid td { padding: 7px 10px; text-align: left; border-botto
 table.grid th { background: var(--panel); font-weight: 600; font-size: 12px; color: var(--muted); position: sticky; top: 0; z-index: 1; }
 table.grid tr:last-child td { border-bottom: none; }
 table.grid td.center, table.grid th.center { text-align: center; }
-table.boxed { background: var(--group-bg); border-radius: 12px; overflow: hidden; }
+table.boxed { border: 1px solid var(--group-border); border-radius: 12px; overflow: hidden; }
 table.boxed th { background: transparent; }
 table.boxed td, table.boxed th { border-bottom-color: var(--group-sep); }
-table.boxed input { background: var(--group-input-bg); }
 
 /* ---------- login ---------- */
 .login-wrap { flex: 1; display: flex; align-items: center; justify-content: center; padding: 20px; }
@@ -189,9 +192,14 @@ table.boxed input { background: var(--group-input-bg); }
 .twisty.open::before { margin: -3px 0 0; transform: rotate(45deg); }
 .tree-item .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tree-item .score { margin-left: auto; color: var(--muted); font-size: 12px; flex: none; font-variant-numeric: tabular-nums; }
-/* iOS reorder control: the whole row is dragged, the grip only shows that it can be */
-.reorder-grip { flex: none; position: relative; width: 12px; height: 9px; margin: 0 1px 0 2px; border: solid currentColor; border-width: 1.5px 0; color: var(--muted); opacity: 0; transition: opacity .15s; cursor: grab; }
-.reorder-grip::after { content: ''; position: absolute; left: 0; right: 0; top: 2.25px; border-top: 1.5px solid currentColor; }
+/* Reorder mark: the whole row is dragged, the mark only shows that it can be. Drawn as one image with
+   a 4px pitch (a whole number of device pixels at the usual zoom levels), so the three bars stay evenly
+   spaced; separate 1.5px borders were rounded one by one. */
+.reorder-grip {
+  flex: none; width: 12px; height: 10px; margin: 0 1px 0 2px; background-color: currentColor; color: var(--muted); opacity: 0; transition: opacity .15s; cursor: grab;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='10'%3E%3Cpath d='M0 1h12M0 5h12M0 9h12' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / 12px 10px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='10'%3E%3Cpath d='M0 1h12M0 5h12M0 9h12' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / 12px 10px no-repeat;
+}
 .task-row:hover .reorder-grip, .task-row.selected .reorder-grip { opacity: .75; }
 .task-row.selected .reorder-grip { color: #fff; }
 .task-dragging { opacity: .5; }
@@ -201,13 +209,13 @@ table.boxed input { background: var(--group-input-bg); }
 .editor-head { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
 .editor-head h2 { margin: 0; font-size: 22px; }
 /* grouped form (iOS settings style): label | control rows with separators inset from the leading edge */
-.form-grid { display: grid; grid-template-columns: 130px 1fr; gap: 0; align-items: stretch; max-width: 860px; padding: 0 16px; background: var(--group-bg); border-radius: 12px; }
+/* grouped form: label | control rows inside one outlined group, separators inset from the leading edge */
+.form-grid { display: grid; grid-template-columns: 130px 1fr; gap: 0; align-items: stretch; max-width: 860px; padding: 0 16px; border: 1px solid var(--group-border); border-radius: 12px; }
 .form-grid > * { display: flex; align-items: center; min-width: 0; min-height: 46px; padding: 7px 0; }
 .form-grid > :nth-child(n+3) { border-top: 1px solid var(--group-sep); }
-.form-grid > label { color: var(--text); font-size: 14px; padding-right: 14px; }
+.form-grid > label { color: var(--text-2); font-size: 14px; padding-right: 14px; }
 .form-grid > .field { flex-direction: column; align-items: flex-start; justify-content: center; }
 .form-grid > .field > .row, .form-grid > .field > div:not(.hint):not(.segmented) { align-self: stretch; }
-.form-grid input:not([type=checkbox]):not([type=radio]), .form-grid select, .form-grid textarea { background-color: var(--group-input-bg); }
 .form-grid input[type=text], .form-grid input[type=number], .form-grid input[type=password], .form-grid select { width: 100%; max-width: 400px; }
 .hint { color: var(--muted); font-size: 12px; margin-top: 4px; }
 .section { margin: 22px 0; max-width: 860px; }
@@ -223,7 +231,7 @@ table.results td.name { text-align: left; cursor: pointer; font-weight: 600; }
 table.results td.cell { cursor: pointer; }
 table.results td.selected { box-shadow: inset 0 0 0 2px var(--blue); }
 table.results td.total { font-weight: 700; }
-.result-sort { font: inherit; font-weight: inherit; color: inherit; background: transparent; padding: 0; }
+.result-sort { font: inherit; font-weight: inherit; color: inherit; background: transparent; border: 0; box-shadow: none; padding: 0; }
 .result-sort:hover:not(:disabled) { color: var(--accent); background: transparent; }
 .sort-icon { display: inline-flex; flex-direction: column; gap: 2px; margin-left: 4px; vertical-align: middle; }
 .sort-icon i { width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; opacity: .35; }
@@ -368,10 +376,13 @@ table.files tr.file-row:hover .actions { visibility: visible; }
   --shadow: 0 0 0 1px rgba(255, 255, 255, .04);
   --shadow-lg: 0 12px 40px rgba(0, 0, 0, .6), 0 0 0 1px rgba(255, 255, 255, .06);
   --accent-text: #30d158;
-  --group-bg: #2c2c2e;
-  --group-sep: rgba(84, 84, 88, .6);
-  --group-input-bg: #1c1c1e;
-  --input-border: rgba(255, 255, 255, .08);
+  --group-border: rgba(84, 84, 88, .65);
+  --group-sep: rgba(84, 84, 88, .5);
+  --input-border: rgba(255, 255, 255, .1);
+  --button-bg: #2c2c2e;
+  --button-border: rgba(255, 255, 255, .08);
+  --button-hover: #3a3a3c;
+  --button-shadow: none;
   --switch-off: rgba(120, 120, 128, .34);
   --segment-track: rgba(118, 118, 128, .24);
   --menu-bg: rgba(44, 44, 46, .92);
