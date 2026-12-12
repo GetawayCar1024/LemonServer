@@ -85,10 +85,15 @@ await withBrowser(async ({ api, js, wait, click, drag, open, delay }) => {
   assert.equal(await js(`document.querySelector('.results-wrap').scrollTop`), scroll);
   console.log('PASS live score sorting preserves the vertical scroll offset');
 
-  await js(`S.resultSel=new Set(['bob|1']);S.resultAnchor='bob|1';S.resultSort={key:'task:1',direction:-1};location.hash='#/contest/result-test/tasks'`);
-  await wait('!!document.querySelector(".tree-list")');
-  await js('moveTaskTo(1,0)');
-  assert.deepEqual(await js('[...S.resultSel]'), ['bob|0']);
+  // The judging above is over, but a status poll still under way can reload the contest as busy, and a busy
+  // contest cannot be reordered: wait until the page has stopped polling and knows the contest is idle.
+  await js(`location.hash='#/contest/result-test/tasks'`);
+  await wait('!!document.querySelector(".tree-list") && !S.judge.timer && !pollBusy');
+  await js('reloadContest()');
+  await wait('!S.contest.busy');
+  await js(`S.resultSel=new Set(['bob|1']);S.resultAnchor='bob|1';S.resultSort={key:'task:1',direction:-1};moveTaskTo(1,0)`);
+  assert.deepEqual(await js('[...S.resultSel]'), ['bob|0'],
+    await js(`'busy: ' + S.contest.busy + ', messages: ' + [...document.querySelectorAll('.toast')].map(t => t.textContent).join(' | ')`));
   assert.equal(await js('S.resultSort.key'), 'task:0');
   assert.equal((await api('GET', base + '/contestants/bob')).details[0].taskScore, 100);
   console.log('PASS selection and sort follow the same task after reordering');
