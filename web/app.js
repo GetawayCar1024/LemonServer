@@ -1405,7 +1405,7 @@ function renderTestCaseEditor(editor, i, j) {
     type: 'text', value: tc.dependenceSubtask.join(', '), disabled: disabled || j === 0, placeholder: j === 0 ? '—' : '如 1, 2',
     oninput: (e) => {
       const list = e.target.value.split(/[\s,，;]+/).filter(Boolean).map(Number);
-      if (list.every((x) => Number.isInteger(x) && x >= 1 && x <= j)) { tc.dependenceSubtask = [...new Set(list)]; e.target.style.borderColor = ''; save(); } else e.target.style.borderColor = 'var(--danger)';
+      if (list.every((x) => Number.isInteger(x) && x >= 1 && x <= j)) { tc.dependenceSubtask = [...new Set(list)]; e.target.classList.remove('invalid'); save(); } else e.target.classList.add('invalid');
     },
   });
   const body = h('tbody');
@@ -2525,7 +2525,7 @@ async function showDetail(name, focusTask) {
       if (det.compileMessage) sec.appendChild(h('pre', { class: 'compile-msg' }, det.compileMessage));
       return;
     }
-    // Each subtask is one group (its # and score span the rows); every cell has its own borders.
+    // Each subtask is one group (its # and score span the rows); every other group is tinted.
     const table = h('table', { class: 'grid detail-grid' },
       h('tr', null, h('th', { class: 'center first' }, '#'), h('th', null, '输入'), h('th', null, '结果'), h('th', null, '用时'), h('th', null, '内存'), h('th', { class: 'center' }, '得分')));
     det.inputFiles.forEach((files, j) => {
@@ -2536,7 +2536,7 @@ async function showDetail(name, focusTask) {
       const span = 'center span' + (j === det.inputFiles.length - 1 ? ' last' : '');
       files.forEach((f, k) => {
         const msg = (det.message[j] || [])[k];
-        table.appendChild(h('tr', { class: k < files.length - 1 ? 'in-group' : null },
+        table.appendChild(h('tr', { class: [k < files.length - 1 ? 'in-group' : '', j % 2 ? 'group-alt' : ''].filter(Boolean).join(' ') || null },
           k === 0 ? h('td', { rowspan: files.length, class: span + ' first' }, j + 1, dep !== null ? h('div', { class: 'muted small-text' }, dep >= 1000000 ? 'Pure' : dep < 0 ? 'Lost' : (dep / 10000).toFixed(1) + '%') : null) : null,
           h('td', { class: 'mono' }, f),
           h('td', null, resultTag(det.result[j][k]), msg ? h('div', { class: 'muted small-text', style: { whiteSpace: 'pre-wrap', maxWidth: '340px', marginTop: '3px' } }, msg) : null),
@@ -2591,7 +2591,7 @@ async function renderStatisticsTab(page) {
   page.appendChild(h('div', { class: 'toolbar' },
     h('button', { onclick: () => route() }, '刷新'),
     h('button', { class: 'right', onclick: () => download(cpath() + '/statistics' + qs({ download: 1 }), 'statistics.html') }, '导出 statistics.html')));
-  const css = `<style>:root{color-scheme:${isDark() ? 'dark' : 'light'}}body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;padding:8px 22px;margin:0;${isDark() ? 'background:#1c1c1e;color:#f2f2f7' : ''}}table{border-collapse:collapse;margin:6px 0}th,td{border:1px solid ${isDark() ? '#48484a' : '#d1d1d6'};padding:4px 10px}h1{font-size:22px}h2{font-size:18px}h3{font-size:15px}</style>`;
+  const css = `<style>:root{color-scheme:${isDark() ? 'dark' : 'light'}}body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;padding:8px 22px;margin:0;${isDark() ? 'background:#1c1c1e;color:#f2f2f7' : ''}}table{border-collapse:collapse;margin:6px 0;border-radius:10px;overflow:hidden;background:${isDark() ? '#242426' : '#f5f5f8'}}th,td{border:0;padding:6px 12px;text-align:left}th{font-size:12px;color:#8e8e93}tr:nth-child(even) td{background:rgba(118,118,128,${isDark() ? '.12' : '.07'})}h1{font-size:22px}h2{font-size:18px}h3{font-size:15px}</style>`;
   const frame = h('iframe', { class: 'statistics-frame' });
   frame.srcdoc = html.startsWith('<html') ? html.replace('<head>', '<head>' + css) : `<html><head>${css}</head><body>${html}</body></html>`;
   page.appendChild(frame);
