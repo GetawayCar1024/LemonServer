@@ -54,6 +54,34 @@ await withBrowser(async ({ api, js, wait, send, click, open, origin }) => {
   await kept(top, 'archiving keeps the scroll position');
   console.log('PASS archiving from the contest list keeps the scroll position');
 
+  // several at once: Shift selects a range, the selection survives the re-render of the list
+  await js(`document.querySelector('.page').scrollTop=0`);
+  const order = await js(`[...document.querySelectorAll('.list-item[data-contest]')].map(item=>item.dataset.contest)`);
+  const range = order.slice(order.indexOf('round-16'), order.indexOf('round-16') + 3);
+  await click(`[data-pick="${range[0]}"]`); await click(`[data-pick="${range[2]}"]`, { modifiers: 8 });
+  assert.deepEqual(await js(`[...document.querySelectorAll('.list-item.picked')].map(item=>item.dataset.contest)`), range);
+  await js(`document.querySelector('[data-bulk="public"]').click()`); await accept();
+  await wait(`!document.querySelector('[data-bulk]') && document.querySelector('[data-public="${range[1]}"]')?.textContent === '取消公开'`);
+  for (const name of range) assert.equal((await api('GET', '/api/contests/' + name)).public, true, name);
+  for (const name of order.filter(n => !range.includes(n))) assert.equal((await api('GET', '/api/contests/' + name)).public, false, name);
+  await click('[data-pick="round-16"]'); await click('[data-pick="round-17"]');
+  await js(`document.querySelector('[data-bulk="archive"]').click()`); await accept();
+  await wait(`!document.querySelector('[data-contest="round-16"]') && !document.querySelector('[data-contest="round-17"]')`);
+  for (const name of ['round-16', 'round-17']) assert.equal((await api('GET', '/api/contests/' + name)).archived, true, name);
+  assert.equal((await api('GET', '/api/contests/round-19')).archived, false);
+  await js(`location.hash='#/archives'`);
+  await wait(`!!document.querySelector('[data-pick="round-16"]')`);
+  await js(`document.querySelector('[data-pick-all]').click()`);
+  await js(`document.querySelector('[data-bulk="private"]').click()`); await accept();
+  await wait(`!document.querySelector('[data-bulk]') && document.querySelector('[data-public="round-16"]')?.textContent === '公开'`);
+  assert.equal((await api('GET', '/api/contests/round-17')).public, false);
+  assert.equal((await api('GET', '/api/contests/round-20')).public, false);
+  await click('[data-pick="round-16"]'); await click('[data-pick="round-17"]');
+  await js(`document.querySelector('[data-bulk="unarchive"]').click()`); await accept();
+  await wait(`!document.querySelector('[data-contest="round-16"]') && !document.querySelector('[data-contest="round-17"]')`);
+  assert.equal((await api('GET', '/api/contests/round-17')).archived, false);
+  console.log('PASS contests can be published, unpublished, archived and unarchived in bulk');
+
   await js(`location.hash='#/archives'`);
   await wait(`!!document.querySelector('[data-clone="round-03"]')`);
   await js(`document.querySelector('[data-clone="round-03"]').click()`);

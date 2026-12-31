@@ -20,16 +20,33 @@ await withBrowser(async ({ api, js, wait, open, delay }) => {
   assert.equal(await paste('ignored.txt', 'ignore', '.fs-filter'), false);
   await delay(150);
   assert.equal((await api('GET', base + '/files?' + new URLSearchParams({ root: 'contest', path: 'data' }))).entries.some(item => item.name === 'ignored.txt'), false);
-  await js(`document.querySelector('.fs-filter').blur();S.fs.clip={mode:'copy',paths:['data/clipboard.txt']}`);
+  const entries = async () => (await api('GET', base + '/files?' + new URLSearchParams({ root: 'contest', path: 'data' }))).entries.map(item => item.name).sort();
+  // Ctrl+C in the page puts the paths on the system clipboard too, replacing files copied earlier
+  await js(`(()=>{document.querySelector('.fs-filter').blur();window.copied=null;
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.copied=text;}}});
+    S.fs.selected=new Set(['clipboard.txt']);})()`);
+  await js(`document.querySelector('.fs-list').dispatchEvent(new KeyboardEvent('keydown',{key:'c',ctrlKey:true,bubbles:true,cancelable:true}))`);
+  await wait(`window.copied === 'data/clipboard.txt' && S.fs.clip?.written === true`);
+  // pasting then finds those paths there: the page's copy is pasted
+  assert.equal(await js(`(()=>{const transfer=new DataTransfer();transfer.setData('text/plain','data/clipboard.txt');const event=new ClipboardEvent('paste',{clipboardData:transfer,bubbles:true,cancelable:true});document.querySelector('.fs-list').dispatchEvent(event);return event.defaultPrevented;})()`), true);
+  await wait(`document.querySelectorAll('.fs-list tr.file-row').length === 3`);
+  assert.equal((await entries()).length, 2);
+  // files copied on the computer afterwards replace the page's copy
   assert.equal(await paste('priority.txt', 'external', '.fs-list', true), true);
   await wait(`document.querySelector('.fs-list')?.textContent.includes('priority.txt')`);
   await delay(200);
-  assert.equal((await api('GET', base + '/files?' + new URLSearchParams({ root: 'contest', path: 'data' }))).entries.length, 2);
+  assert.equal((await entries()).length, 3);
+  assert.equal(await js('S.fs.clip'), null);
+  // if the system clipboard could not be written, the page's copy wins over files found there
+  await js(`S.fs.clip={mode:'copy',paths:['data/priority.txt'],text:'data/priority.txt',written:false}`);
+  assert.equal(await paste('stale.txt', 'old', '.fs-list'), true);
+  await wait(`document.querySelectorAll('.fs-list tr.file-row').length === 5`);
+  assert.ok(!(await entries()).includes('stale.txt'));
   await js(`document.querySelector('.fs-list').dispatchEvent(new KeyboardEvent('keydown',{key:'v',ctrlKey:true,bubbles:true,cancelable:true}))`);
-  await wait(`document.querySelectorAll('.fs-list tr.file-row').length === 4`);
-  assert.equal((await api('GET', base + '/files?' + new URLSearchParams({ root: 'contest', path: 'data' }))).entries.length, 3);
-  await js('S.fs.clip=null');
-  console.log('PASS clipboard file upload, text-input exclusion and internal-clipboard priority');
+  await wait(`document.querySelectorAll('.fs-list tr.file-row').length === 6`);
+  assert.equal((await entries()).length, 5);
+  await js('S.fs.clip=null; delete navigator.clipboard');
+  console.log('PASS clipboard file upload, text-input exclusion, and the last copy (page or computer) is pasted');
 
   await js(`(()=>{
     window.originalUploadXHR=window.XMLHttpRequest;window.pendingUploads=[];

@@ -69,16 +69,27 @@ applyTheme();
 function setThemeMode(mode) {
   localStorage.setItem('lemonserver.theme', mode);
   applyTheme();
-  for (const b of document.querySelectorAll('.theme-switch')) b.textContent = THEME_LABELS[mode];
+  for (const b of document.querySelectorAll('.theme-switch')) b.replaceChildren(...themeLabel(mode));
   // score colors are computed in JS, so redraw pages that show them
   if (S.status && $('.topbar')) route();
 }
-const THEME_LABELS = { auto: '◐ 跟随系统', light: '☀︎ 浅色', dark: '☾ 深色' };
+const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
+// vector icons: the ◐ ☀ ☾ characters came from symbol fonts and looked rough at small sizes
+const THEME_ICONS = {
+  auto: '<circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/>',
+  light: '<circle cx="8" cy="8" r="3" fill="currentColor"/><g stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8 1v1.6M8 13.4V15M1 8h1.6M13.4 8H15M3.05 3.05l1.13 1.13M11.82 11.82l1.13 1.13M3.05 12.95l1.13-1.13M11.82 4.18l1.13-1.13"/></g>',
+  dark: '<path d="M13.6 10.2A6 6 0 0 1 5.8 2.4a6 6 0 1 0 7.8 7.8z" fill="currentColor"/>',
+};
+const themeLabel = mode => {
+  const box = document.createElement('span');
+  box.innerHTML = `<svg class="icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">${THEME_ICONS[mode]}</svg>`;
+  return [box.firstChild, THEME_LABELS[mode]];
+};
 function themeButton() {
   return h('button', {
     class: 'theme-switch', title: '切换深浅色',
     onclick: () => setThemeMode({ auto: 'light', light: 'dark', dark: 'auto' }[themeMode()]),
-  }, THEME_LABELS[themeMode()]);
+  }, ...themeLabel(themeMode()));
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -567,8 +578,40 @@ async function renderContestList(archived = false) {
   };
   name.addEventListener('keydown', (e) => { if (e.key === 'Enter') create(); });
   const destination = c => '#/contest/' + enc(c.name) + (admin && !c.archived ? '/tasks' : '/results');
+  if (contestPick.archived !== archived) contestPick = { archived, names: new Set(), anchor: null };
+  const picked = contestPick.names, order = contests.map(c => c.name);
+  for (const n of [...picked]) if (!order.includes(n)) picked.delete(n);
+  const pick = (n, shift) => {
+    const on = !picked.has(n), from = order.indexOf(contestPick.anchor), to = order.indexOf(n);
+    const range = shift && from >= 0 ? order.slice(Math.min(from, to), Math.max(from, to) + 1) : [n];
+    for (const x of range) if (on) picked.add(x); else picked.delete(x);
+    contestPick.anchor = n;
+    drawBulk();
+  };
+  const bulk = h('div', { class: 'bulk-bar' });
+  const drawBulk = () => {
+    for (const item of document.querySelectorAll('.list-item[data-contest]')) {
+      const on = picked.has(item.dataset.contest);
+      item.classList.toggle('picked', on);
+      const box = item.querySelector('input[data-pick]'); if (box) box.checked = on;
+    }
+    const all = h('input', { type: 'checkbox', 'data-pick-all': true, 'aria-label': '全选', checked: picked.size === order.length && order.length > 0,
+      onclick: () => { if (picked.size) picked.clear(); else order.forEach(n => picked.add(n)); contestPick.anchor = null; drawBulk(); } });
+    all.indeterminate = picked.size > 0 && picked.size < order.length;
+    const names = order.filter(n => picked.has(n));
+    bulk.replaceChildren(...[all, h('span', { class: picked.size ? '' : 'muted' }, picked.size ? `已选 ${picked.size} 场` : `全选 ${order.length} 场`),
+      picked.size ? h('span', { class: 'muted small-text' }, 'Shift 连选') : null, h('div', { class: 'grow' }),
+      ...(picked.size ? [
+        h('button', { class: 'small', 'data-bulk': 'public', onclick: () => bulkContests(names, 'public') }, '公开'),
+        h('button', { class: 'small', 'data-bulk': 'private', onclick: () => bulkContests(names, 'private') }, '取消公开'),
+        archived ? h('button', { class: 'small', 'data-bulk': 'unarchive', onclick: () => bulkContests(names, 'unarchive') }, '取消存档')
+          : h('button', { class: 'small', 'data-bulk': 'archive', onclick: () => bulkContests(names, 'archive') }, '存档'),
+        h('button', { class: 'small plain', onclick: () => { picked.clear(); drawBulk(); } }, '取消选择')] : [])].filter(Boolean));
+  };
   const items = contests.map((c) => h('div', { class: 'list-item', 'data-contest': c.name },
-    h('div', { class: 'grow', style: { cursor: 'pointer' }, onclick: () => go(destination(c)) },
+    admin ? h('input', { type: 'checkbox', 'data-pick': c.name, 'aria-label': '选择 ' + c.name, checked: picked.has(c.name),
+      onmousedown: e => { if (e.shiftKey) e.preventDefault(); }, onclick: e => pick(c.name, e.shiftKey) }) : null,
+    h('div', { class: 'grow', style: { cursor: 'pointer' }, onmousedown: e => { if (admin && e.shiftKey) e.preventDefault(); }, onclick: e => admin && (picked.size || e.shiftKey || e.ctrlKey || e.metaKey) ? pick(c.name, e.shiftKey) : go(destination(c)) },
       h('div', { class: 'title' }, c.title || c.name,
         admin ? h('span', { class: 'muted small-text', style: { marginLeft: '8px' } }, c.public ? '公开' : '未公开') : null,
         c.judging ? h('span', { class: 'pill', style: { marginLeft: '8px' } }, '评测中') : c.queuedJobs ? h('span', { class: 'pill', style: { marginLeft: '8px' } }, '排队中') : null),
@@ -609,7 +652,9 @@ async function renderContestList(archived = false) {
     admin && !archived ? importCard : null,
     h('div', { class: 'card' },
       h('h2', null, archived ? '已存档比赛' : admin ? '当前比赛' : '公开比赛'),
+      admin && contests.length ? bulk : null,
       contests.length ? items : h('div', { class: 'empty' }, archived ? '暂无存档比赛' : admin ? '暂无比赛' : '暂无公开比赛')))));
+  if (admin && contests.length) drawBulk();
   if (admin && !archived) {
     const page = document.querySelector('#app .page');
     const acceptFiles = async event => {
@@ -666,6 +711,34 @@ async function changePublic(name, visible, refresh = true) {
     if (refresh) await routeKeepingScroll();
     return true;
   } catch (error) { fail(error); return false; }
+}
+
+// contests selected on the list page (current or archived contests), kept while that page re-renders
+let contestPick = { archived: null, names: new Set(), anchor: null };
+
+// Publish, unpublish, archive or unarchive several contests one after another. A contest that
+// fails (e.g. one being judged cannot be archived) is reported and stays selected; the others change.
+async function bulkContests(names, action) {
+  try { await LemonAutosave.flushAll(); } catch (error) { fail(error); return; }
+  const text = {
+    public: [`公开 ${names.length} 场比赛的成绩和评测详情？源代码不会公开。`, '公开'],
+    private: [`取消公开 ${names.length} 场比赛？`, '取消公开'],
+    archive: [`存档 ${names.length} 场比赛？存档后只能查看，不能修改或评测；以后可取消存档。`, '存档'],
+    unarchive: [`取消存档 ${names.length} 场比赛？之后可继续修改和评测。`, '取消存档'],
+  }[action];
+  if (!await confirmDlg(text[0], text[1], false)) return;
+  const failed = [];
+  for (const name of names) {
+    try {
+      const contest = action === 'public' || action === 'private' ? await api('PUT', cpath(name), { public: action === 'public' })
+        : await api(action === 'archive' ? 'POST' : 'DELETE', cpath(name) + '/archive?summary=1');
+      if (S.contest?.name === name) S.contest = action === 'public' || action === 'private' ? Object.assign(S.contest, contest) : contest;
+      contestPick.names.delete(name);
+    } catch (error) { failed.push(`${name}：${error.message}`); }
+  }
+  if (failed.length) toast(`${names.length - failed.length} 场已${text[1]}，${failed.length} 场失败：${failed.join('；')}`, 'error');
+  else toast(`已${text[1]} ${names.length} 场比赛`);
+  await routeKeepingScroll();
 }
 
 async function changeArchive(name, archived) {
@@ -2346,7 +2419,7 @@ function renderResultsTab(page, options = {}) {
   const selBtn = h('button', { class: 'primary', onclick: () => judgeIn('selected', selectedList()) }, '评测选中');
   const allBtn = h('button', { onclick: () => judgeIn('all') }, '全部');
   const unjudgedBtn = h('button', { onclick: () => judgeIn('unjudged') }, '未评测');
-  const stateBtn = h('button', { onclick: (e) => rejudgeByStateMenu(e.currentTarget) }, '按状态重测 ▾');
+  const stateBtn = h('button', { onclick: (e) => rejudgeByStateMenu(e.currentTarget) }, '按状态重测', h('span', { class: 'scope-caret' }));
   const updateJudgeButtons = () => {
     selBtn.disabled = !editable || !S.resultSel.size || noScope();
     allBtn.disabled = stateBtn.disabled = !editable || !c.contestants.length || noScope();
@@ -2591,7 +2664,7 @@ async function renderStatisticsTab(page) {
   page.appendChild(h('div', { class: 'toolbar' },
     h('button', { onclick: () => route() }, '刷新'),
     h('button', { class: 'right', onclick: () => download(cpath() + '/statistics' + qs({ download: 1 }), 'statistics.html') }, '导出 statistics.html')));
-  const css = `<style>:root{color-scheme:${isDark() ? 'dark' : 'light'}}body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;padding:8px 22px;margin:0;${isDark() ? 'background:#1c1c1e;color:#f2f2f7' : ''}}table{border-collapse:collapse;margin:6px 0;border-radius:10px;overflow:hidden;background:${isDark() ? '#242426' : '#f5f5f8'}}th,td{border:0;padding:6px 12px;text-align:left}th{font-size:12px;color:#8e8e93}tr:nth-child(even) td{background:rgba(118,118,128,${isDark() ? '.12' : '.07'})}h1{font-size:22px}h2{font-size:18px}h3{font-size:15px}</style>`;
+  const css = `<style>:root{color-scheme:${isDark() ? 'dark' : 'light'}}body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI","Noto Sans CJK SC",sans-serif;padding:8px 22px;margin:0;${isDark() ? 'background:#1c1c1e;color:#f2f2f7' : ''}}table{border-collapse:collapse;margin:6px 0;border-radius:10px;overflow:hidden;background:${isDark() ? '#242426' : '#f5f5f8'}}th,td{border:0;padding:6px 12px;text-align:left}th{font-size:12px;color:#8e8e93}tr:nth-child(even) td{background:rgba(118,118,128,${isDark() ? '.12' : '.07'})}h1{font-size:22px}h2{font-size:18px}h3{font-size:15px}</style>`;
   const frame = h('iframe', { class: 'statistics-frame' });
   frame.srcdoc = html.startsWith('<html') ? html.replace('<head>', '<head>' + css) : `<html><head>${css}</head><body>${html}</body></html>`;
   page.appendChild(frame);
@@ -2713,7 +2786,11 @@ async function renderFilesTab(page) {
   const setClip = (mode) => {
     const paths = selectedPaths();
     if (!paths.length) return;
-    F.clip = { mode, paths };
+    // The paths also replace the system clipboard: files copied earlier in the file manager of the
+    // computer would otherwise still be there and be uploaded by Ctrl+V instead of these.
+    const clip = { mode, paths, text: paths.join('\n'), written: false };
+    F.clip = clip;
+    copySourceText(clip.text).then(() => { clip.written = true; }, () => {});
     toast(`已${mode === 'cut' ? '剪切' : '复制'} ${paths.length} 项，在目标文件夹按 Ctrl+V 粘贴`);
     paint();
   };
@@ -2969,13 +3046,13 @@ async function renderFilesTab(page) {
         { label: '上传文件…', kbd: 'Alt+U', onClick: () => uploadFiles() },
         { label: '上传文件夹…', onClick: () => uploadFolder() },
         { label: '上传 zip 并解压…', onClick: () => uploadZip() },
-      ]) }, '上传 ▾'),
+      ]) }, '上传', h('span', { class: 'scope-caret' })),
       h('button', { disabled: readOnly, onclick: (e) => menuBelow(e.currentTarget, [
         { label: '新建文件', kbd: 'Alt+N', onClick: newFile },
         { label: '新建文件夹', kbd: 'Alt+Shift+N', onClick: newFolder },
         'sep',
         { label: '从 Testlib 模板新建…', onClick: fromTemplate },
-      ]) }, '新建 ▾'),
+      ]) }, '新建', h('span', { class: 'scope-caret' })),
       h('button', { onclick: () => F.selected.size ? fsDownloadMany([...F.selected].map(full)) : fsDownload(F.path, (F.path.split('/').pop() || S.contest.name) + '.zip'), title: '打包下载选中项，未选择时下载当前文件夹' }, '下载'),
       h('button', { onclick: showHelp, title: '快捷键' }, '?')));
 
@@ -3082,12 +3159,16 @@ async function renderFilesTab(page) {
       pasteSerial++;
       const clipboard = event.clipboardData;
       const hasFiles = clipboard?.files.length || [...(clipboard?.items || [])].some(item => item.kind === 'file');
-      if (hasFiles) {
+      // Whatever was copied last wins. Ctrl+C here also writes the paths to the system clipboard, so
+      // files or text found there instead were copied afterwards. If that write failed, the page's copy wins.
+      const text = typeof clipboard?.getData === 'function' ? clipboard.getData('text/plain').replace(/\r\n/g, '\n') : '';
+      if (F.clip?.written && (hasFiles || text && text !== F.clip.text)) { F.clip = null; paint(); }
+      if (F.clip) { event.preventDefault(); paste(); }
+      else if (hasFiles) {
         event.preventDefault();
         const destination = F.path;
         LemonUpload.collectFiles(clipboard, { includeDirectories: true }).then(items => uploadTo(destination, items)).catch(fail);
       }
-      else if (F.clip) { event.preventDefault(); paste(); }
     },
     keydown: (e) => {
       const ctrl = e.ctrlKey || e.metaKey;
@@ -3310,8 +3391,8 @@ async function openEditor(path, isNew, onSaved) {
     meta.style.color = bytes >= EDIT_LIMIT ? 'var(--danger)' : '';
   };
   drawMeta();
-  const dirtyMark = h('span', { class: 'muted' });
-  const updateDirty = () => { dirtyMark.textContent = area.value !== saved ? '● 未保存' : ''; drawMeta(); };
+  const dirtyMark = h('span', { class: 'muted dirty-mark' });
+  const updateDirty = () => { dirtyMark.textContent = area.value !== saved ? '未保存' : ''; drawMeta(); };
   area.addEventListener('input', updateDirty);
   area.addEventListener('keydown', (e) => {
     if (readOnly) { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') e.preventDefault(); return; }
@@ -3676,8 +3757,8 @@ function renderCompilerSettings(el) {
   let cur = list.length ? 0 : -1;
   const listBox = h('div');
   const editBox = h('div');
-  const dirty = h('span', { class: 'muted small-text' });
-  const markDirty = () => { dirty.textContent = '● 未保存'; };
+  const dirty = h('span', { class: 'muted small-text dirty-mark' });
+  const markDirty = () => { dirty.textContent = '未保存'; };
 
   const drawList = () => {
     listBox.innerHTML = '';
